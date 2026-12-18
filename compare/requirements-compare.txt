@@ -1,0 +1,8 @@
+# Extra packages for the model comparison (compare.bat), installed into a separate
+# .venv-compare so the app's own environment is untouched. Not needed to use the app.
+# PyTorch comes from the PyTorch CUDA 12.6 index (compare.bat passes --extra-index-url).
+torch==2.11.0+cu126
+torchaudio==2.11.0+cu126
+transformers==5.27.1
+sentencepiece==0.2.3
+soundfile==0.14.0

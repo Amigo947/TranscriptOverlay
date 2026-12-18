@@ -140,17 +140,33 @@ The default model is Oriserve's
 [CTranslate2 conversion by Hub84](https://huggingface.co/Hub84/faster-whisper-hinglish-prime).
 It needs about 2 GB of GPU memory.
 
-To try Oriserve's newer
-[Hindi2Hinglish-Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex), convert it
-once from the cloned folder:
+### Comparing models on your own lecture
 
-```powershell
-.venv\Scripts\python.exe -m pip install transformers torch
-.venv\Scripts\ct2-transformers-converter.exe --model Oriserve/Whisper-Hindi2Hinglish-Apex --output_dir "$env:LOCALAPPDATA\TranscriptOverlay\models\hinglish-apex" --quantization float16 --copy_files tokenizer.json preprocessor_config.json
+`compare.bat` (in the cloned folder) runs three models on the same recorded lecture, sentence
+by sentence:
+
+- the current model;
+- Oriserve's newer [Hindi2Hinglish-Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex);
+- [Indic-Transcribe-Flex](https://huggingface.co/bodhan-ai/indic-transcribe-flex) (Bodhan AI,
+  romanized mode).
+
+```
+compare.bat                              newest recorded lecture, first 10 minutes
+compare.bat "path\audio_system.wav" 20   that recording, first 20 minutes (0 = all)
 ```
 
-Then set `"model": "models/hinglish-apex"` in `config.json`. Compare the two on the same
-lecture with `--transcribe`, using `--model`.
+It uses its own environment (`.venv-compare`, pinned packages in
+`compare\requirements-compare.txt`), so the app is not changed. The first run downloads about
+6 GB: PyTorch, Apex and Indic-Transcribe-Flex. It also converts Apex to the app's format, into
+`models\hinglish-apex` in the settings folder.
+
+Indic-Transcribe-Flex is gated. Open its page, sign in and agree to the license, then paste a
+free "Read" token from https://huggingface.co/settings/tokens when `compare.bat` asks. Press
+Enter instead to skip it. If Smart App Control blocks PyTorch, only the current model runs.
+
+The results go to `compare_results\<lecture>\side_by_side.md`, with every model's text under
+each timestamp, plus one `.txt` per model. To switch the app to Apex afterwards, set
+`"model": "models/hinglish-apex"` in `config.json`.
 
 ### Offline model setup
 
