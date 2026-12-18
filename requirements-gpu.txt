@@ -1,0 +1,6 @@
+# NVIDIA CUDA 12 libraries that faster-whisper (CTranslate2 4.9.3) needs on the GPU.
+# About 1.5 GB. setup.bat installs these when it finds an NVIDIA GPU. Pinned like
+# requirements.txt so a later setup installs the same versions.
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cuda-nvrtc-cu12==12.9.86
+nvidia-cudnn-cu12==9.29.0.40
