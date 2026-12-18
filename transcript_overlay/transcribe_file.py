@@ -14,10 +14,40 @@ from pathlib import Path
 from .dll_setup import setup_dll_paths
 
 
+def _load_wav(path, sr):
+    """Read a 16-bit WAV (such as a session's saved audio) without PyAV."""
+    import wave
+
+    import numpy as np
+    import soxr
+
+    with wave.open(str(path), "rb") as w:
+        channels, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+        raw = w.readframes(w.getnframes())
+    if width != 2:
+        raise RuntimeError(f"{Path(path).name}: only 16-bit WAV files can be read without PyAV")
+    audio = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+    if channels > 1:
+        audio = audio.reshape(-1, channels).mean(axis=1)
+    if rate != sr:
+        audio = soxr.resample(audio, rate, sr)
+    return np.ascontiguousarray(audio, dtype=np.float32)
+
+
 def load_audio(path, sr=16000):
     """Decode any audio/video file to 16 kHz mono float32 (faster-whisper's own decoder
-    breaks with PyAV 19)."""
-    import av
+    breaks with PyAV 19). Without PyAV (Windows Smart App Control can block it), only
+    WAV files can be read."""
+    try:
+        import av
+        av.open  # noqa: B018 - the stand-in transcriber.py may install has no open()
+    except (ImportError, AttributeError):
+        if Path(path).suffix.lower() == ".wav":
+            return _load_wav(path, sr)
+        raise RuntimeError(
+            f"Can't read {Path(path).name}: Windows blocked PyAV, which decodes mp3/mp4 and other "
+            "formats. Convert it to WAV first, or transcribe a session's saved audio_system.wav."
+        ) from None
     import numpy as np
 
     chunks = []

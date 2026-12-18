@@ -1,9 +1,9 @@
 """Settings: built-in defaults merged with the user's config.json, plus logging setup.
 
 Run from source, everything lives in the project folder. As an installed app (frozen by
-PyInstaller), settings, models and logs go to %LOCALAPPDATA%\\TranscriptOverlay and
-transcripts to Documents\\Lecture Transcripts, because the install folder is read-only
-for the app.
+PyInstaller, or started by the installer's shortcut through packaging/launcher.py),
+settings, models and logs go to %LOCALAPPDATA%\\TranscriptOverlay and transcripts to
+Documents\\Lecture Transcripts.
 """
 import copy
 import ctypes
@@ -17,7 +17,9 @@ from pathlib import Path
 
 FROZEN = bool(getattr(sys, "frozen", False))
 APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "TranscriptOverlay" if FROZEN else APP_DIR
+# packaging/launcher.py sets this, so the Python-launched install uses the same folders as the exe.
+APP_LAYOUT = FROZEN or os.environ.get("TRANSCRIPT_OVERLAY_LAYOUT") == "app"
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "TranscriptOverlay" if APP_LAYOUT else APP_DIR
 ROOT = DATA_DIR  # relative paths in config.json are resolved against this
 CONFIG_PATH = DATA_DIR / "config.json"
 
@@ -33,7 +35,7 @@ def _documents_dir():
 
 
 def default_sessions_dir():
-    return _documents_dir() / "Lecture Transcripts" if FROZEN else APP_DIR / "sessions"
+    return _documents_dir() / "Lecture Transcripts" if APP_LAYOUT else APP_DIR / "sessions"
 
 DEFAULTS = {
     # Any faster-whisper model: a size name ("large-v3"), a Hugging Face repo with a

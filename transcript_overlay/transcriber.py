@@ -26,10 +26,32 @@ _NON_WORD = re.compile(r"[^\w\s]", re.UNICODE)
 _SPACES = re.compile(r"\s+")
 
 
+def _load_faster_whisper():
+    """Import faster-whisper's WhisperModel.
+
+    faster-whisper imports PyAV when it loads, but only uses it to decode audio files,
+    which this app never asks it to do (it passes raw audio). Windows Smart App Control
+    can block PyAV's DLLs, so if PyAV won't load, faster-whisper gets an empty stand-in.
+    """
+    import sys
+    import types
+
+    try:
+        import av  # noqa: F401
+    except ImportError as e:
+        log.warning("PyAV can't be loaded (%s); continuing without it (only needed to read audio files)", e)
+        for name in [n for n in sys.modules if n == "av" or n.startswith("av.")]:
+            del sys.modules[name]
+        sys.modules["av"] = types.ModuleType("av")
+    from faster_whisper import WhisperModel
+    return WhisperModel
+
+
 class Transcriber:
     def __init__(self, cfg, progress=None):
         import ctranslate2
-        from faster_whisper import WhisperModel
+
+        WhisperModel = _load_faster_whisper()
 
         self.cfg = cfg
         self.warning = None

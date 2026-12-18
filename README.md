@@ -42,6 +42,13 @@ After that, open **Transcript Overlay** from the Start menu or the desktop like 
 app. The cloned folder isn't needed to run it. Python is needed only to build it, so the
 installed app keeps working even if Python is removed later.
 
+**If Windows Smart App Control is on,** it blocks self-built programs like
+`Transcript Overlay.exe`. `install.bat` detects this and makes the shortcuts start the
+app with the cloned folder's own Python instead, which Windows trusts. Everything works
+the same, but keep the cloned folder, because the app runs from it. One difference: if
+Windows also blocks the PyAV library, `--transcribe` reads only WAV files (such as a
+session's saved audio), not mp3/mp4.
+
 To update after pulling a newer version, close the app and run `install.bat` again. To
 uninstall, use **Settings > Apps > Transcript Overlay > Uninstall**. Uninstalling keeps
 your transcripts, the downloaded model and your settings.
