@@ -1,14 +1,39 @@
-"""Settings: built-in defaults merged with the user's config.json, plus logging setup."""
+"""Settings: built-in defaults merged with the user's config.json, plus logging setup.
+
+Run from source, everything lives in the project folder. As an installed app (frozen by
+PyInstaller), settings, models and logs go to %LOCALAPPDATA%\\TranscriptOverlay and
+transcripts to Documents\\Lecture Transcripts, because the install folder is read-only
+for the app.
+"""
 import copy
+import ctypes
 import json
 import logging
+import os
 import sys
 import threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = ROOT / "config.json"
+FROZEN = bool(getattr(sys, "frozen", False))
+APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "TranscriptOverlay" if FROZEN else APP_DIR
+ROOT = DATA_DIR  # relative paths in config.json are resolved against this
+CONFIG_PATH = DATA_DIR / "config.json"
+
+
+def _documents_dir():
+    try:
+        buf = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:  # CSIDL_PERSONAL
+            return Path(buf.value)
+    except Exception:
+        pass
+    return Path.home() / "Documents"
+
+
+def default_sessions_dir():
+    return _documents_dir() / "Lecture Transcripts" if FROZEN else APP_DIR / "sessions"
 
 DEFAULTS = {
     # Any faster-whisper model: a size name ("large-v3"), a Hugging Face repo with a
@@ -50,7 +75,7 @@ DEFAULTS = {
     # Saved lecture audio takes ~115 MB per hour. Audio older than this many days is
     # deleted (transcripts are always kept). 0 keeps audio forever.
     "keep_audio_days": 60,
-    "sessions_dir": "sessions",
+    "sessions_dir": None,       # None = Documents\Lecture Transcripts (installed) or sessions\ (source)
     "logs_dir": "logs",
     "window": {
         "hide_from_capture": True,  # invisible in screenshots, recordings and screen sharing
@@ -87,11 +112,13 @@ def load_config(path=None):
         with open(path, encoding="utf-8") as f:
             _merge(cfg, json.load(f))
     elif path == CONFIG_PATH:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
         save_config(cfg, path)
+    if not cfg.get("sessions_dir"):
+        cfg["sessions_dir"] = str(default_sessions_dir())
     for key in _PATH_KEYS:
-        p = Path(cfg[key])
-        if not p.is_absolute():
-            cfg[key] = str(ROOT / p)
+        p = Path(os.path.expandvars(str(cfg[key])))
+        cfg[key] = str(p if p.is_absolute() else ROOT / p)
     return cfg
 
 

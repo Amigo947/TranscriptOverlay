@@ -5,3 +5,5 @@ models/
 sessions/
 logs/
 config.json
+build/
+dist/

@@ -31,6 +31,9 @@ if errorlevel 1 (
     ".venv\Scripts\python.exe" -m pip install --only-binary=:all: -r requirements-gpu.txt || exit /b 1
 )
 
+rem install.bat calls this with --no-check: the installed app downloads the model itself.
+if /i "%~1"=="--no-check" exit /b 0
+
 echo.
 echo Downloading the model and checking the GPU. The first run downloads about 1.5 GB...
 ".venv\Scripts\python.exe" -m transcript_overlay --check-gpu

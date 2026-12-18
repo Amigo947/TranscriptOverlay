@@ -112,6 +112,43 @@ def set_click_through(hwnd, enabled):
 _MODS = {"ctrl": MOD_CONTROL, "control": MOD_CONTROL, "alt": MOD_ALT, "shift": MOD_SHIFT, "win": MOD_WIN}
 
 
+ERROR_ALREADY_EXISTS = 183
+INFINITE = 0xFFFFFFFF
+kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+kernel32.CreateMutexW.restype = wintypes.HANDLE
+kernel32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+kernel32.CreateEventW.restype = wintypes.HANDLE
+kernel32.SetEvent.argtypes = [wintypes.HANDLE]
+kernel32.SetEvent.restype = wintypes.BOOL
+kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+kernel32.WaitForSingleObject.restype = wintypes.DWORD
+
+
+class SingleInstance:
+    """One running copy per user session. A second launch calls notify_running() so the
+    first copy brings its window back (see listen())."""
+
+    def __init__(self, name="TranscriptOverlay"):
+        self._mutex = kernel32.CreateMutexW(None, False, f"Local\\{name}.Instance")
+        self.first = not (self._mutex and ctypes.get_last_error() == ERROR_ALREADY_EXISTS)
+        self._show = kernel32.CreateEventW(None, False, False, f"Local\\{name}.Show")
+
+    def notify_running(self):
+        if self._show:
+            kernel32.SetEvent(self._show)
+
+    def listen(self, callback):
+        """Call callback (on a background thread) each time another launch is attempted."""
+        if not self._show:
+            return
+
+        def wait():
+            while kernel32.WaitForSingleObject(self._show, INFINITE) == 0:
+                callback()
+
+        threading.Thread(target=wait, name="single-instance", daemon=True).start()
+
+
 def parse_hotkey(combo):
     mods, vk = 0, None
     for part in (p.strip().lower() for p in combo.split("+")):

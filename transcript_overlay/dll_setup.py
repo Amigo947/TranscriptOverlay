@@ -32,7 +32,11 @@ def _site_dirs():
 
 def nvidia_dirs():
     found = []
-    for base in _site_dirs():
+    bases = _site_dirs()
+    if getattr(sys, "frozen", False):
+        # The packaged app keeps the wheels' nvidia\<lib>\bin layout in its _internal folder.
+        bases.append(getattr(sys, "_MEIPASS", os.path.dirname(sys.executable)))
+    for base in bases:
         found += glob.glob(os.path.join(base, "nvidia", "*", "bin"))
     return sorted(set(found))
 

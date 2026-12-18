@@ -1,11 +1,15 @@
-"""Entry point.
+"""Entry point (the installed app's "Transcript Overlay.exe" and
+"transcript-overlay-cli.exe" take the same options).
 
     python -m transcript_overlay                  start the overlay
     python -m transcript_overlay --list-devices   list speakers/headphones and microphones
     python -m transcript_overlay --check-gpu      load the model and check the GPU works
     python -m transcript_overlay --export DIR     rebuild a session's txt/md/srt
+    python -m transcript_overlay --transcribe FILE [options]   transcribe a recording
+    python -m transcript_overlay --paths          show where settings, models and transcripts are
 """
 import argparse
+import os
 import sys
 import time
 
@@ -13,6 +17,12 @@ from .dll_setup import setup_dll_paths
 
 
 def _utf8_console():
+    # A windowed app (pythonw, or the installed exe) has no console: give libraries that
+    # print progress somewhere harmless to write.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     for stream in (sys.stdout, sys.stderr):
         if stream is not None and hasattr(stream, "reconfigure"):
             try:
@@ -54,15 +64,34 @@ def check_gpu(cfg):
     return 0 if ok else 1
 
 
+def _run_cli(func, arg):
+    """Run a command-line action; a model that can't be loaded is a message, not a traceback."""
+    try:
+        return func(arg)
+    except RuntimeError as e:
+        print(f"ERROR: {e}")
+        return 1
+
+
 def main(argv=None):
     setup_dll_paths()
     _utf8_console()
-    parser = argparse.ArgumentParser(prog="python -m transcript_overlay",
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "--transcribe":
+        from .transcribe_file import main as transcribe_main
+        return _run_cli(transcribe_main, argv[1:])
+
+    from . import __version__
+    parser = argparse.ArgumentParser(prog="transcript-overlay-cli",
                                      description="Always-on-top lecture transcript recorder.")
-    parser.add_argument("--config", help="path to a config.json (default: config.json next to the app)")
+    parser.add_argument("--version", action="version", version=f"Transcript Overlay {__version__}")
+    parser.add_argument("--config", help="path to a config.json (default: the app's own config.json)")
     parser.add_argument("--list-devices", action="store_true", help="list speakers/headphones and microphones")
     parser.add_argument("--check-gpu", action="store_true", help="load the model and check the GPU works")
     parser.add_argument("--export", metavar="SESSION_DIR", help="rebuild transcript.txt/.md/.srt from transcript.jsonl")
+    parser.add_argument("--paths", action="store_true", help="show where settings, models and transcripts are")
+    parser.add_argument("--transcribe", metavar="FILE",
+                        help="transcribe an audio/video file (more options: --transcribe FILE --help)")
     args = parser.parse_args(argv)
 
     if args.list_devices:
@@ -74,14 +103,28 @@ def main(argv=None):
         print(f"Exported {export_session(args.export)}")
         return 0
 
-    from .config import load_config, setup_logging
+    from .config import CONFIG_PATH, load_config, setup_logging
     cfg = load_config(args.config)
+    if args.paths:
+        print(f"Settings:    {args.config or CONFIG_PATH}")
+        print(f"Models:      {cfg['models_dir']}")
+        print(f"Transcripts: {cfg['sessions_dir']}")
+        print(f"Logs:        {cfg['logs_dir']}")
+        return 0
     setup_logging(cfg)
     if args.check_gpu:
-        return check_gpu(cfg)
+        return _run_cli(check_gpu, cfg)
+
+    from .winutil import SingleInstance
+    instance = SingleInstance()
+    if not instance.first:
+        instance.notify_running()  # the running copy shows its window
+        return 0
 
     from .overlay import OverlayApp
-    OverlayApp(cfg).run()
+    app = OverlayApp(cfg)
+    instance.listen(lambda: app.events.put(("show", None)))
+    app.run()
     return 0
 
 

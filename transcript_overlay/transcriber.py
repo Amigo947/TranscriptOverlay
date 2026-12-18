@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from . import translit
-from .config import ROOT
+from .config import APP_DIR, ROOT
 from .dll_setup import missing_cuda_dlls
 
 log = logging.getLogger(__name__)
@@ -81,9 +81,11 @@ class Transcriber:
         model_ref = str(cfg["model"])
         if Path(model_ref).is_dir():
             return model_ref
-        local = ROOT / model_ref   # a folder given relative to the app folder
-        if local.is_dir():
-            return str(local)
+        # A folder given relative to the data folder, or bundled next to the app.
+        for base in (ROOT, APP_DIR):
+            local = base / model_ref
+            if local.is_dir():
+                return str(local)
         revision = cfg.get("model_revision") or PINNED_REVISIONS.get(model_ref)
         try:
             return download_model(model_ref, cache_dir=cfg["models_dir"], local_files_only=True, revision=revision)

@@ -40,7 +40,7 @@ def main(argv=None):
         if stream is not None and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
 
-    parser = argparse.ArgumentParser(prog="python -m transcript_overlay.transcribe_file")
+    parser = argparse.ArgumentParser(prog="transcript-overlay-cli --transcribe")
     parser.add_argument("path", help="audio or video file")
     parser.add_argument("--config")
     parser.add_argument("--model")

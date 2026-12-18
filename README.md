@@ -15,25 +15,41 @@ summaries, nothing sent anywhere. Everything runs on your own machine and costs 
 - **Nothing is lost.** Every line is saved as soon as it is transcribed, and the lecture
   audio is saved too, so you can re-transcribe it later.
 
-## Setup (on the GPU machine)
+## Install (on the GPU machine)
 
-Needs Windows 10 (2004) or 11, **Python 3.12** (from python.org, with "Add to PATH"
-ticked; it can sit alongside other Python versions) and an NVIDIA GPU with a recent
-driver. It also runs without a GPU, but much more slowly.
+Needs Windows 10 (2004) or 11, an NVIDIA GPU with a recent driver, and **Python 3.12**
+for the install step (from python.org, with "Add python.exe to PATH" ticked; it can sit
+alongside other Python versions). It also runs without a GPU, but much more slowly.
 
 ```powershell
 git clone https://github.com/Amigo947/TranscriptOverlay.git
 cd TranscriptOverlay
-.\setup.bat
+.\install.bat
 ```
 
-`setup.bat` installs the packages and the NVIDIA CUDA libraries (about 1.5 GB). It
-then downloads the speech model (about 1.5 GB) and runs a GPU check. The last lines
-should read `GPU check: OK` and show the model running much faster than real time.
+`install.bat` does everything in one go, in about 10-20 minutes:
+
+1. Installs the packages and the NVIDIA CUDA libraries (about 1.5 GB).
+2. Builds the app into a standalone program, `Transcript Overlay.exe`, with Python and
+   everything else bundled inside.
+3. Installs it for your Windows user (no admin rights needed) with a **Start menu** entry
+   and a **desktop icon**, and adds it to **Settings > Apps** so it can be uninstalled
+   like any other program.
+4. Downloads the speech model (about 1.5 GB) and checks the GPU. The last lines should
+   read `GPU check: OK`.
+
+After that, open **Transcript Overlay** from the Start menu or the desktop like any other
+app. The cloned folder isn't needed to run it. Python is needed only to build it, so the
+installed app keeps working even if Python is removed later.
+
+To update after pulling a newer version, close the app and run `install.bat` again. To
+uninstall, use **Settings > Apps > Transcript Overlay > Uninstall**. Uninstalling keeps
+your transcripts, the downloaded model and your settings.
 
 ## Use
 
-Start it with `run.bat`. The window appears at the top right.
+Open the app. The window appears at the top right. Opening it again while it's running
+brings back the existing window instead of starting a second copy.
 
 1. Wait for **Ready** in the status bar. Loading the model takes a few seconds.
 2. Click **Record** (or press **Ctrl+Alt+R**), then play the lecture.
@@ -50,11 +66,24 @@ Start it with `run.bat`. The window appears at the top right.
 
 Drag the window by its top bar, resize it from the bottom-right corner, and collapse it
 to just the bar with **—**. Tick **Microphone** as well if you're recording an
-in-person lecture through your mic.
+in-person lecture through your mic. Close it with **✕**.
+
+## Where things are
+
+| What | Installed app | Run from source |
+| --- | --- | --- |
+| Transcripts | `Documents\Lecture Transcripts\` | `sessions\` |
+| Settings (`config.json`) | `%LOCALAPPDATA%\TranscriptOverlay\` | the project folder |
+| Speech model | `%LOCALAPPDATA%\TranscriptOverlay\models\` | `models\` |
+| Logs | `%LOCALAPPDATA%\TranscriptOverlay\logs\` | `logs\` |
+| Program | `%LOCALAPPDATA%\Programs\Transcript Overlay\` | the project folder |
+
+The installed app includes a command-line version, `transcript-overlay-cli.exe`, in the
+program folder. `transcript-overlay-cli --paths` prints the locations above.
 
 ## What gets saved
 
-Each recording gets a folder under `sessions\`, named by date and time:
+Each recording gets a folder named by date and time:
 
 | File | Contents |
 | --- | --- |
@@ -65,19 +94,22 @@ Each recording gets a folder under `sessions\`, named by date and time:
 | `audio_system.wav` | The lecture audio (16 kHz mono, about 115 MB per hour) |
 
 If the app is closed unexpectedly, rebuild the exports with
-`.venv\Scripts\python.exe -m transcript_overlay --export sessions\<folder>`.
+`transcript-overlay-cli --export "<session folder>"`.
 
 ## Transcribing a file
 
 For a lecture you've downloaded, or to re-transcribe a session's saved audio:
 
 ```powershell
-.venv\Scripts\python.exe -m transcript_overlay.transcribe_file "C:\path\lecture.mp4"
+& "$env:LOCALAPPDATA\Programs\Transcript Overlay\transcript-overlay-cli.exe" --transcribe "C:\path\lecture.mp4"
 ```
+
+Add `--model` to try another model. `--transcribe FILE --help` lists the options.
 
 ## Settings
 
-`config.json` is created on the first run. The settings you're most likely to change:
+`config.json` is created on the first run (see **Where things are**). Edit it while the
+app is closed. The settings you're most likely to change:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -86,6 +118,7 @@ For a lecture you've downloaded, or to re-transcribe a session's saved audio:
 | `language` | `en` | `en` for the Hinglish models (they write Roman text). Use `hi` for plain Whisper models. |
 | `output_script` | `roman` | `roman`, or `native` to keep any Devanagari |
 | `system_device` | `null` | Part of a speaker or headphone name, to always record that device instead of following the Windows default. List names with `--list-devices`. |
+| `sessions_dir` | `null` | Where transcripts go; `null` uses the default above |
 | `window.hide_from_capture` | `true` | Set `false` to make the window visible in screenshots |
 | `window.opacity` | `0.95` | Window transparency |
 | `save_audio` | `true` | Keep the lecture audio |
@@ -101,15 +134,16 @@ The default model is Oriserve's
 It needs about 2 GB of GPU memory.
 
 To try Oriserve's newer
-[Hindi2Hinglish-Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex), convert it once:
+[Hindi2Hinglish-Apex](https://huggingface.co/Oriserve/Whisper-Hindi2Hinglish-Apex), convert it
+once from the cloned folder:
 
 ```powershell
 .venv\Scripts\python.exe -m pip install transformers torch
-.venv\Scripts\ct2-transformers-converter.exe --model Oriserve/Whisper-Hindi2Hinglish-Apex --output_dir models\hinglish-apex --quantization float16 --copy_files tokenizer.json preprocessor_config.json
+.venv\Scripts\ct2-transformers-converter.exe --model Oriserve/Whisper-Hindi2Hinglish-Apex --output_dir "$env:LOCALAPPDATA\TranscriptOverlay\models\hinglish-apex" --quantization float16 --copy_files tokenizer.json preprocessor_config.json
 ```
 
 Then set `"model": "models/hinglish-apex"` in `config.json`. Compare the two on the same
-lecture with `transcribe_file`, using `--model`.
+lecture with `--transcribe`, using `--model`.
 
 ### Offline model setup
 
@@ -117,42 +151,50 @@ If the model download fails (some office networks block Hugging Face downloads),
 `config.json`, `model.bin`, `preprocessor_config.json`, `tokenizer.json` and
 `vocabulary.json` from the
 [model page](https://huggingface.co/Hub84/faster-whisper-hinglish-prime/tree/main) on
-another network. Put them in `models\hinglish-prime`, then set
-`"model": "models/hinglish-prime"`.
+another network. Put them in a `models\hinglish-prime` folder inside the settings folder
+(see **Where things are**), then set `"model": "models/hinglish-prime"`.
 
 ## Leaving it alone for years
 
-Once `setup.bat` has finished, the app needs nothing from the internet and never
-updates itself, so it keeps working the same way:
+Once installed, the app needs nothing from the internet and never updates itself, so it
+keeps working the same way:
 
-- **Pinned packages.** Every Python package, including the NVIDIA libraries, is pinned
-  to the exact version tested, so running `setup.bat` again (or on a new PC) installs
-  the same set.
-- **Pinned, local model.** The model is pinned to one exact version and loaded from
-  `models\` after the first download. Changes or removal on Hugging Face don't affect
-  it. Back up the `models\` folder with your transcripts if you might reinstall on
-  another PC.
+- **Self-contained program.** The installed app carries its own Python and libraries,
+  including the NVIDIA ones, so later changes to Python or packages on the PC don't
+  affect it.
+- **Pinned packages.** Every package is pinned to the exact version tested, so running
+  `install.bat` again (or on a new PC) builds the same app.
+- **Pinned, local model.** The model is pinned to one exact version and loaded from the
+  local `models` folder after the first download. Changes or removal on Hugging Face
+  don't affect it. Back up the `models` folder with your transcripts if you might
+  reinstall on another PC.
 - **No disk build-up.** Audio older than `keep_audio_days` is deleted automatically,
   transcripts are kept, and logs rotate at about 8 MB.
 
 What can still need attention is outside the app:
 
-- Don't uninstall Python 3.12. The app's `.venv` uses it.
-- Keep the NVIDIA driver at least as new as it was at setup. Newer drivers are fine.
+- Keep the NVIDIA driver at least as new as it was at install. Newer drivers are fine.
 - Windows updates don't affect it. It uses only long-standing Windows features: WASAPI
   loopback audio and window display affinity.
 
 ## Troubleshooting
 
-- **"GPU libraries missing" or `GPU check: NOT using the GPU`:** run `setup.bat` again,
-  and update the NVIDIA driver.
+- **`GPU check: NOT using the GPU`:** update the NVIDIA driver, then run
+  `transcript-overlay-cli --check-gpu` again.
 - **Nothing gets transcribed:** check the lecture is actually playing sound. Run
-  `.venv\Scripts\python.exe -m transcript_overlay --list-devices` and look for your
-  speakers or headphones.
-- **The window is hidden and a hotkey doesn't work:** another app may own that
-  shortcut. Change it under `hotkeys` in `config.json`.
-- **Logs:** `logs\transcript_overlay.log`. To see them live, run
-  `.venv\Scripts\python.exe -m transcript_overlay` from a terminal instead of `run.bat`.
+  `transcript-overlay-cli --list-devices` and look for your speakers or headphones.
+- **The window is hidden and a hotkey doesn't work:** open the app again from the Start
+  menu; that brings the window back. Another app may own the shortcut: change it under
+  `hotkeys` in `config.json`.
+- **Install says the app is running:** close it with **✕** (Ctrl+Alt+H shows a hidden
+  window), then run `install.bat` again.
+- **Logs:** `transcript_overlay.log` in the logs folder (see **Where things are**).
+
+## Running from source
+
+For development: `setup.bat` installs the packages into `.venv` and checks the GPU,
+`run.bat` starts the app, and `build.bat` builds `dist\TranscriptOverlay\` without
+installing it. From source, everything stays in the project folder.
 
 The screen-capture hiding uses the Windows `WDA_EXCLUDEFROMCAPTURE` setting. It hides
 the window from software capture only, not from a camera pointed at the screen.

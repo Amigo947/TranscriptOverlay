@@ -232,6 +232,15 @@ class OverlayApp:
             self.root.attributes("-topmost", True)
         self.visible = not self.visible
 
+    def _bring_back(self):
+        """Another launch of the app: show this window instead of opening a second one."""
+        if not self.visible:
+            self._toggle_visible()
+        if self.click_through:
+            self._toggle_click_through()
+        self.root.attributes("-topmost", True)
+        self._flash("Already running", AMBER, 3)
+
     # ---- actions -----------------------------------------------------------
 
     def _toggle_record(self):
@@ -365,6 +374,8 @@ class OverlayApp:
             action = self._hotkey_actions.get(payload)
             if action:
                 action()
+        elif kind == "show":
+            self._bring_back()
 
     def _flash(self, text, color, seconds):
         self.flash = (text, color, time.monotonic() + seconds)
