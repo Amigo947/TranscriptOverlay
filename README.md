@@ -162,8 +162,11 @@ keeps working the same way:
 - **Self-contained program.** The installed app carries its own Python and libraries,
   including the NVIDIA ones, so later changes to Python or packages on the PC don't
   affect it.
-- **Pinned packages.** Every package is pinned to the exact version tested, so running
-  `install.bat` again (or on a new PC) builds the same app.
+- **Pinned packages.** Every package is pinned to the exact version tested, with the
+  SHA-256 fingerprint of its file on PyPI, so running `install.bat` again (or on a new
+  PC) builds the same app, and a tampered or substituted download is refused. After
+  changing a version, regenerate the fingerprints with
+  `.venv\Scripts\python.exe packaging\pin_hashes.py`.
 - **Pinned, local model.** The model is pinned to one exact version and loaded from the
   local `models` folder after the first download. Changes or removal on Hugging Face
   don't affect it. Back up the `models` folder with your transcripts if you might
